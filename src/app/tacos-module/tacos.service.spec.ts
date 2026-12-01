@@ -147,7 +147,24 @@ describe('TacosService', () => {
       });
     });
 
-    it('does not track when TACOS returns no recommendations', () => {
+    it('does not track when suggestedResources is empty', () => {
+      service.getTacosResponse('corn').subscribe();
+
+      httpTesting.expectOne(fakeTacosUrl).flush({
+        data: {
+          logSearchEvent: {
+            phrase: 'corn',
+            detectors: { suggestedResources: [] },
+          },
+        },
+      });
+
+      expect(
+        mixpanelTrackingMock.trackRecommendationReturned,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('does not track when detectors is missing', () => {
       service.getTacosResponse('foo').subscribe();
 
       httpTesting.expectOne(fakeTacosUrl).flush({
