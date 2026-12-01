@@ -7,6 +7,7 @@ import {
 import { TacosService } from './tacos.service';
 import { TacosConfigService } from './tacos-config/tacos-config.service';
 import { buildLogSearchEventQuery } from './tacos-query/tacos-query.builder';
+import { MixpanelTrackingService } from './mixpanel/mixpanel-tracking.service';
 
 describe('TacosService', () => {
   let service: TacosService;
@@ -14,6 +15,7 @@ describe('TacosService', () => {
   let tacosConfigServiceMock: jasmine.SpyObj<TacosConfigService>;
   let fakeTacosUrl: string;
   let fakeSourceSystem: string;
+  let mixpanelTrackingMock: jasmine.SpyObj<MixpanelTrackingService>;
 
   beforeEach(() => {
     fakeTacosUrl = 'https://fake-tacos.test/graphql';
@@ -24,14 +26,19 @@ describe('TacosService', () => {
       {
         tacosUrl: fakeTacosUrl,
         sourceSystem: fakeSourceSystem,
+        displayRecs: false,
       },
     );
+    mixpanelTrackingMock = jasmine.createSpyObj('MixpanelTrackingService', [
+      'trackRecommendationReturned',
+    ]);
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
         TacosService,
         { provide: TacosConfigService, useValue: tacosConfigServiceMock },
+        { provide: MixpanelTrackingService, useValue: mixpanelTrackingMock },
       ],
     });
 
@@ -109,6 +116,47 @@ describe('TacosService', () => {
 
       expect(consoleErrorSpy).toHaveBeenCalled();
       expect(completed).toBe(true);
+    });
+  });
+
+  describe('Mixpanel tracking', () => {
+    it('tracks when TACOS returns recommendations, even when displayRecs is false', () => {
+      service.getTacosResponse('foo').subscribe();
+
+      httpTesting.expectOne(fakeTacosUrl).flush({
+        data: {
+          logSearchEvent: {
+            phrase: 'foo',
+            detectors: {
+              suggestedResources: [
+                { title: 'A', url: 'https://a.test' },
+                { title: 'B', url: 'https://b.test' },
+              ],
+            },
+          },
+        },
+      });
+
+      expect(
+        mixpanelTrackingMock.trackRecommendationReturned,
+      ).toHaveBeenCalledOnceWith({
+        search_term: 'foo',
+        source_system: fakeSourceSystem,
+        display_recs: false,
+        recommendation_count: 2,
+      });
+    });
+
+    it('does not track when TACOS returns no recommendations', () => {
+      service.getTacosResponse('foo').subscribe();
+
+      httpTesting.expectOne(fakeTacosUrl).flush({
+        data: { logSearchEvent: { phrase: 'foo', detectors: null } },
+      });
+
+      expect(
+        mixpanelTrackingMock.trackRecommendationReturned,
+      ).not.toHaveBeenCalled();
     });
   });
 });

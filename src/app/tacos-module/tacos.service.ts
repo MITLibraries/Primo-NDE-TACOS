@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { EMPTY, Observable } from 'rxjs';
 import { catchError, tap } from 'rxjs/operators';
 import { TacosConfigService } from './tacos-config/tacos-config.service';
+import { MixpanelTrackingService } from './mixpanel/mixpanel-tracking.service';
 import { buildLogSearchEventQuery } from './tacos-query/tacos-query.builder';
 
 /**
@@ -17,6 +18,7 @@ import { buildLogSearchEventQuery } from './tacos-query/tacos-query.builder';
 export class TacosService {
   private config = inject(TacosConfigService);
   private http = inject(HttpClient);
+  private mixpanelTracking = inject(MixpanelTrackingService);
 
   // Standard headers for GraphQL requests
   private tacosHeaders = {
@@ -53,6 +55,9 @@ export class TacosService {
         tap((res) =>
           console.log('TacosService.getTacosResponse response:', res),
         ),
+        // Track in Mixpanel whenever TACOS returns a recommendation,
+        // independent of whether the add-on displays it (displayRecs)
+        tap((res) => this.trackRecommendations(searchTerm, res)),
         // Catch and log errors gracefully without breaking the host page.
         // Returns EMPTY to complete the observable silently
         catchError((err) => {
@@ -60,5 +65,22 @@ export class TacosService {
           return EMPTY;
         }),
       );
+  }
+
+  private trackRecommendations(searchTerm: string, res: any): void {
+    const suggestedResources =
+      res?.data?.logSearchEvent?.detectors?.suggestedResources;
+    const recommendationCount = Array.isArray(suggestedResources)
+      ? suggestedResources.length
+      : 0;
+    if (recommendationCount === 0) {
+      return;
+    }
+    this.mixpanelTracking.trackRecommendationReturned({
+      search_term: searchTerm,
+      source_system: this.config.sourceSystem,
+      display_recs: this.config.displayRecs,
+      recommendation_count: recommendationCount,
+    });
   }
 }

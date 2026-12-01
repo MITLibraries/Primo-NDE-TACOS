@@ -12,6 +12,10 @@ export interface TacosModuleParameters {
   displayRecs: boolean | string;
   /** The system where the search query was entered */
   sourceSystem: string;
+  /** Mixpanel project token; Mixpanel tracking is disabled when empty */
+  mixpanelToken?: string;
+  /** Mixpanel API host for the project's data residency region (default US) */
+  mixpanelApiHost?: string;
 }
 
 /**
@@ -82,6 +86,27 @@ export class TacosConfigService {
       TACOS_CONFIG_DEFAULTS.sourceSystem
     );
   }
+  /**
+   * Gets the Mixpanel project token. Empty string disables Mixpanel tracking.
+   */
+  get mixpanelToken(): string {
+    return (
+      this.tacosModuleParameters?.mixpanelToken ??
+      TACOS_CONFIG_DEFAULTS.mixpanelToken
+    );
+  }
+
+  /**
+   * Gets the Mixpanel API host. Use https://api-eu.mixpanel.com for EU
+   * or https://api-in.mixpanel.com for India data residency.
+   */
+  get mixpanelApiHost(): string {
+    return (
+      this.tacosModuleParameters?.mixpanelApiHost ??
+      TACOS_CONFIG_DEFAULTS.mixpanelApiHost
+    );
+  }
+
   /**
    * Converts various boolean representations to a proper boolean value.
    * Handles:
